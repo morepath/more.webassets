@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import warnings
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
@@ -400,3 +401,29 @@ def test_insecure_path_element() -> None:
     assert has_insecure_path_element("/test.txt")
     assert not has_insecure_path_element("test.txt")
     assert not has_insecure_path_element("asdf/asdf/test.txt")
+
+
+def test_no_deprecation_warnings(tempdir: str) -> None:
+    """Setting up an app and serving compiled bundles must not emit
+    deprecation warnings. See #10.
+    """
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+
+        client = Client(spawn_test_app(tempdir))
+        page = client.get(include_url("theme", "common")).text
+        client.get("/assets/common.bundle.js?ddc71aa3")
+        client.get("/assets/theme.bundle.css?32fda411")
+
+    assert "theme.bundle.css" in page
+    assert "common.bundle.js" in page
+
+    deprecated = [
+        f"{warning.category.__name__}: {warning.message}"
+        for warning in recorded
+        if issubclass(
+            warning.category,
+            (DeprecationWarning, PendingDeprecationWarning, FutureWarning),
+        )
+    ]
+    assert deprecated == []

@@ -63,7 +63,15 @@ consider_namespace_packages = true
 testpaths = ["src"]
 env = ["RUN_ENV=test"]
 filterwarnings = [
-    "ignore:'cgi' is deprecated:DeprecationWarning",
+    # Fail on any new deprecation warning, so they cannot creep back in (#10).
+    "error::DeprecationWarning",
+    "error::PendingDeprecationWarning",
+    "error::FutureWarning",
+    # WebOb (a transitive dependency via morepath) still imports the stdlib
+    # ``cgi`` module on Python < 3.13, which is deprecated since Python 3.11.
+    # This cannot be fixed here, so only silence that exact warning where it
+    # actually originates.
+    "ignore:'cgi' is deprecated:DeprecationWarning:webob.compat",
 ]
 
 [tool.coverage.run]
